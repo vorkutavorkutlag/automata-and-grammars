@@ -10,6 +10,7 @@ constexpr std::string_view epsilon{"."};
 constexpr std::string_view arrow{" -> "};
 
 constexpr std::string_view dead_sink_state{"q_null"};
+constexpr std::string_view initial_savior{"q_initial"};
 
 using Symbol = std::string;
 using Production = std::vector<Symbol>;

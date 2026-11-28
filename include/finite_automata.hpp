@@ -26,6 +26,11 @@ public:
                                std::map<std::pair<State, Symbol>, State> &&D,
                                const State &q_0, std::span<const State> F);
 
+  DeterministicFiniteAutomaton::DeterministicFiniteAutomaton(
+      StateSet &&Q, SymbolSet &&S,
+      std::map<std::pair<State, Symbol>, State> &&D, const State &q_0,
+      StateSet &&F);
+
   void makeComplete();
   void DebugTransitions() const;
 
@@ -61,6 +66,9 @@ public:
   void RemoveUnreachable();
   void RemoveDead();
   void RemoveEpsilonTransitions();
+  void MakeSingleInitial();
+
+  DeterministicFiniteAutomaton Determinize() const;
 };
 
 } // namespace aag

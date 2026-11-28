@@ -63,6 +63,33 @@ DeterministicFiniteAutomaton::DeterministicFiniteAutomaton(
   }
 }
 
+DeterministicFiniteAutomaton::DeterministicFiniteAutomaton(
+    StateSet &&Q, SymbolSet &&S, std::map<std::pair<State, Symbol>, State> &&D,
+    const State &q_0, StateSet &&F)
+    : States(std::move(Q)), Alphabet(std::move(S)), Transitions(std::move(D)),
+      InitialState(q_0), FinalStates(std::move(F)) {
+  if (States.empty())
+    throw std::logic_error("States must be non-empty.");
+
+  if (Alphabet.empty())
+    throw std::logic_error("Alphabet must be non-empty.");
+
+  if (!States.contains(InitialState))
+    throw std::logic_error("Illegal initial state.");
+
+  if (Alphabet.contains(epsilon))
+    throw std::logic_error("Use of reserved epsilon symbol is illegal.");
+
+  if (!std::includes(States.begin(), States.end(), FinalStates.begin(),
+                     FinalStates.end()))
+    throw std::logic_error("Final states must be a subset of all states");
+
+  for (const auto &[k, v] : Transitions) {
+    if (!isLegalTransition(k, v))
+      throw std::logic_error("Illegal transition/mapping.");
+  }
+}
+
 std::map<std::pair<State, Symbol>, State>
 DeterministicFiniteAutomaton::CreateTransitions(
     const std::initializer_list<Transition> &input) {
@@ -153,14 +180,19 @@ NonDeterministicFiniteAutomaton::NonDeterministicFiniteAutomaton(
   if (Alphabet.empty())
     throw std::logic_error("Alphabet must be non-empty.");
 
-  if (!std::includes(States.begin(), States.end(), InitialStates.begin(),
+  if (InitialStates.empty() ||
+      !std::includes(States.begin(), States.end(), InitialStates.begin(),
                      InitialStates.end()))
-    throw std::logic_error("Illegal initial state.");
+    throw std::logic_error("Illegal initial states.");
 
   if (Alphabet.contains(epsilon))
     throw std::logic_error("Use of reserved epsilon symbol is illegal.");
 
-  if (!std::includes(States.begin(), States.end(), FinalStates.begin(),
+  if (States.contains(dead_sink_state) || States.contains(initial_savior))
+    throw std::logic_error("Use of reserved q_null and q_initial is illegal.");
+
+  if (FinalStates.empty() ||
+      !std::includes(States.begin(), States.end(), FinalStates.begin(),
                      FinalStates.end()))
     throw std::logic_error("Final states must be a subset of all states");
 
@@ -319,6 +351,96 @@ void NonDeterministicFiniteAutomaton::DebugFinalStates() const {
       std::print(" , ");
   }
   std::println(" )");
+}
+
+void NonDeterministicFiniteAutomaton::MakeSingleInitial() {
+  if (InitialStates.size() == 1)
+    return;
+
+  State new_initial{initial_savior};
+  States.insert(new_initial);
+
+  for (const auto &initial_state : InitialStates) {
+    for (auto it = Transitions.lower_bound({initial_state, ""});
+         it != Transitions.end() && it->first.first == initial_state; ++it) {
+
+      const std::pair<State, Symbol> configuration{new_initial,
+                                                   it->first.second};
+
+      Transitions[configuration].insert(it->second.begin(), it->second.end());
+    }
+  }
+
+  StateSet final_initial_intersection{};
+  std::set_intersection(FinalStates.begin(), FinalStates.end(),
+                        InitialStates.begin(), InitialStates.end(),
+                        std::inserter(final_initial_intersection,
+                                      final_initial_intersection.begin()));
+
+  if (!final_initial_intersection.empty())
+    FinalStates.insert(new_initial);
+
+  InitialStates.clear();
+  InitialStates.insert(new_initial);
+}
+
+/*
+    Theorem
+    For every nondeterministic finite automaton M there exists an equivalent
+    deterministic finite automaton M
+*/
+DeterministicFiniteAutomaton
+NonDeterministicFiniteAutomaton::Determinize() const {
+  auto copy = *this;
+  copy.RemoveEpsilonTransitions();
+  copy.RemoveUnreachable();
+  copy.RemoveDead();
+
+  std::map<StateSet, State> names; // NFA state set -> DFA state
+  std::queue<StateSet> squeue;
+  StateSet Qn;
+  StateSet Fn;
+  std::map<std::pair<State, Symbol>, State> DTransitions;
+
+  // returns the name of a set, registering it if it's new
+  auto add_state = [&](const StateSet &set) -> State {
+    auto [it, inserted] =
+        names.try_emplace(set, std::format("q_{}", names.size()));
+
+    if (inserted) {
+      Qn.insert(it->second);
+      if (std::ranges::any_of(set, [&](const State &q) {
+            return copy.FinalStates.contains(q);
+          }))
+        Fn.insert(it->second);
+      squeue.push(set);
+    }
+
+    return it->second;
+  };
+
+  const State start = add_state(copy.InitialStates);
+
+  while (!squeue.empty()) {
+    const StateSet current = squeue.front();
+    squeue.pop();
+    const State current_name = names.at(current);
+
+    for (const auto &symbol : copy.Alphabet) {
+      StateSet next;
+      for (const auto &state : current) {
+        auto it = copy.Transitions.find({state, symbol});
+        if (it != copy.Transitions.end())
+          next.insert(it->second.begin(), it->second.end());
+      }
+
+      DTransitions[{current_name, symbol}] = add_state(next);
+    }
+  }
+
+  return DeterministicFiniteAutomaton(std::move(Qn), std::move(copy.Alphabet),
+                                      std::move(DTransitions), start,
+                                      std::move(Fn));
 }
 
 } // namespace aag
