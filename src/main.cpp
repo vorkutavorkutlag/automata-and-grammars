@@ -33,6 +33,7 @@ int main(void) {
 
   auto transitions = aag::NonDeterministicFiniteAutomaton::CreateTransitions({
       {{"q_0", "1"}, {"q_1"}},
+      {{"q_0", "."}, {"q_1"}},
       {{"q_1", "0"}, {"q_0", "q_3"}},
       {{"q_2", "1"}, {"q_0"}},
       {{"q_3", "1"}, {"q_3"}},
@@ -41,7 +42,7 @@ int main(void) {
 
   aag::NonDeterministicFiniteAutomaton M(
       std::array{"q_0"s, "q_1"s, "q_2"s, "q_3"s}, std::array{"0"s, "1"s},
-      std::move(transitions), "q_0", std::array{"q_0"s, "q_1"s});
+      std::move(transitions), "q_0", std::array{"q_1"s});
 
   std::println("BEFORE REMOVING UNREACHABLE");
   M.DebugTransitions();
@@ -54,6 +55,14 @@ int main(void) {
   std::println("AFTER REMOVING DEAD");
 
   M.DebugTransitions();
+
+  M.RemoveEpsilonTransitions();
+  std::println("AFTER REMOVING EPSILON TRANSITIONS");
+
+  M.DebugTransitions();
+
+  std::println("FINAL STATES:");
+  M.DebugFinalStates();
 
   return 0;
 }

@@ -44,6 +44,8 @@ private:
   bool isLegalTransition(const std::pair<State, Symbol> &configuration,
                          const StateSet &nexts) const;
 
+  StateSet EpsilonClosure(const State &st) const;
+
 public:
   NonDeterministicFiniteAutomaton(
       std::span<const State> Q, std::span<const Symbol> S,
@@ -54,9 +56,11 @@ public:
   CreateTransitions(const std::initializer_list<ND_Transition> &ls);
 
   void DebugTransitions() const;
+  void DebugFinalStates() const;
 
   void RemoveUnreachable();
   void RemoveDead();
+  void RemoveEpsilonTransitions();
 };
 
 } // namespace aag

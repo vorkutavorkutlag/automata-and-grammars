@@ -2,6 +2,7 @@
 #include <constants.hpp>
 #include <finite_automata.hpp>
 #include <print>
+#include <queue>
 #include <ranges>
 #include <span>
 
@@ -97,8 +98,8 @@ void DeterministicFiniteAutomaton::DebugTransitions() const {
 bool NonDeterministicFiniteAutomaton::isLegalTransition(
     const std::pair<State, Symbol> &configuration,
     const StateSet &next_states) const {
-  if (!Alphabet.contains(configuration.second) ||
-      configuration.second == epsilon)
+  if (!Alphabet.contains(configuration.second) &&
+      configuration.second != epsilon)
     return false;
   if (!States.contains(configuration.first))
     return false;
@@ -111,6 +112,30 @@ bool NonDeterministicFiniteAutomaton::isLegalTransition(
   return true;
 }
 
+StateSet
+NonDeterministicFiniteAutomaton::EpsilonClosure(const State &st) const {
+  // BFS
+  StateSet seen{st};
+  std::queue<State> squeue;
+  squeue.push(st);
+
+  while (!squeue.empty()) {
+    const State current_state = squeue.front();
+    squeue.pop();
+
+    // trashy string construction
+    const auto it = Transitions.find({current_state, Symbol(epsilon)});
+    if (it == Transitions.end())
+      continue;
+
+    for (const State &next : it->second) {
+      if (seen.insert(next).second)
+        squeue.push(next);
+    }
+  }
+
+  return seen;
+}
 /* ============ PUBLIC IMPLEMENTATION ============ */
 
 NonDeterministicFiniteAutomaton::NonDeterministicFiniteAutomaton(
@@ -160,9 +185,9 @@ void NonDeterministicFiniteAutomaton::DebugTransitions() const {
 
 /*
     Let M = (Q, Σ, δ, q0, F ) be a finite automaton. A state q ∈ Q is called
-    reachable if there exists a string w ∈ Σ∗ such that there exists a sequence
-    of moves that leads from the initial state q0
-    into the state q: (q0, w) ⊢∗ (q, ε).
+    reachable if there exists a string w ∈ Σ∗ such that there exists a
+   sequence of moves that leads from the initial state q0 into the state q:
+   (q0, w) ⊢∗ (q, ε).
 
     A state that is not reachable is called an unreachable state
 */
@@ -251,6 +276,47 @@ void NonDeterministicFiniteAutomaton::RemoveDead() {
       ++it;
     }
   }
+}
+
+/*
+    Function ε-Closure: Q → 2^Q for a finite automaton M = (Q, Σ, δ, q0, F )
+   is defined as follows: ε-Closure(q) = {p : (q, ε) ⊢∗ (p, ε), p ∈ Q}
+
+    So, we populate the transitions along with their epsilon closures.
+*/
+void NonDeterministicFiniteAutomaton::RemoveEpsilonTransitions() {
+  decltype(Transitions) new_transitions;
+
+  for (const State &state : States) {
+    for (const State &closure_state : EpsilonClosure(state)) {
+      // state is final if it can reach a final state through epsilons
+      if (FinalStates.contains(closure_state))
+        FinalStates.insert(state);
+
+      // inherit all non-epsilon transitions of closure_state
+      for (auto it = Transitions.lower_bound({closure_state, ""});
+           it != Transitions.end() && it->first.first == closure_state; ++it) {
+        const auto &[state, smb] = it->first;
+        if (smb == epsilon)
+          continue;
+
+        new_transitions[{state, smb}].insert(it->second.begin(),
+                                             it->second.end());
+      }
+    }
+  }
+
+  Transitions = std::move(new_transitions);
+}
+
+void NonDeterministicFiniteAutomaton::DebugFinalStates() const {
+  std::print("( ");
+  for (auto it = FinalStates.begin(); it != FinalStates.end(); ++it) {
+    std::print("{}", *it);
+    if (std::next(it) != FinalStates.end())
+      std::print(" , ");
+  }
+  std::println(" )");
 }
 
 } // namespace aag
