@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <constants.hpp>
 #include <limits>
 #include <map>
@@ -7,8 +8,10 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
+using namespace std::string_view_literals;
 namespace aag {
 /*
     Class implementing Context Free & Regular Grammars.
@@ -20,8 +23,6 @@ namespace aag {
     S -> a B a
 */
 class Grammar {
-  using Symbol = std::string;
-  using Production = std::vector<Symbol>;
 
 private:
   std::set<Symbol> NonTerminals;
@@ -172,7 +173,7 @@ public:
   }
 
   static std::optional<std::map<Symbol, std::vector<Production>>>
-  CreateProduction(std::span<std::string_view> input) {
+  CreateProduction(std::span<const std::string_view> input) {
 
     std::map<Symbol, std::vector<Production>> prod_rules{};
 
@@ -203,8 +204,35 @@ public:
         start = pipe_pos + 1;
       }
     }
+
+    return prod_rules;
   }
 };
 } // namespace aag
 
-int main(void) { return 0; }
+void debug_rules(
+    const std::map<aag::Symbol, std::vector<aag::Production>> &prod_rules) {
+  for (const auto &[LHS, prod] : prod_rules) {
+    std::print("{} -> ", LHS);
+    for (auto RHS = prod.begin(); RHS != prod.end(); ++RHS) {
+
+      for (auto smb = RHS->begin(); smb != RHS->end(); ++smb) {
+        std::print("{}", *smb);
+
+        if (std::next(smb) != RHS->end())
+          std::print(" ");
+      }
+
+      if (std::next(RHS) != prod.end())
+        std::print("|");
+    }
+    std::println();
+  }
+}
+
+int main(void) {
+  auto res = aag::Grammar::CreateProduction(std::array{"S -> A B|B"sv});
+  debug_rules(*res);
+
+  return 0;
+}
