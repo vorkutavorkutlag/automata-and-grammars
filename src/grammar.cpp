@@ -146,7 +146,7 @@ Grammar::Grammar(const std::initializer_list<Symbol> &N,
 }
 
 std::optional<std::map<Symbol, std::vector<Production>>>
-Grammar::CreateProduction(std::span<const std::string_view> input) {
+Grammar::CreateProductionRules(std::span<const std::string_view> input) {
 
   std::map<Symbol, std::vector<Production>> prod_rules{};
 

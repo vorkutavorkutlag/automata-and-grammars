@@ -3,16 +3,22 @@
 #include <set>
 #include <span>
 
+/*
+    "q_null" is a name reserved for dead sink states.
+*/
+
 namespace aag {
-using State = Symbol;
 
 class DeterministicFiniteAutomaton {
 private:
-  std::set<State, std::less<>> States;                   // Q
-  std::set<Symbol, std::less<>> Alphabet;                // Sigma
+  StateSet States;                                       // Q
+  SymbolSet Alphabet;                                    // Sigma
   std::map<std::pair<State, Symbol>, State> Transitions; // delta
   State InitialState;                                    // q_0
-  std::set<State, std::less<>> FinalStates;              // F
+  StateSet FinalStates;                                  // F
+
+  bool isLegalTransition(const std::pair<State, Symbol> &configuration,
+                         const State &next) const;
 
 public:
   DeterministicFiniteAutomaton(std::span<const State> Q,
@@ -21,15 +27,19 @@ public:
                                const State &q_0, std::span<const State> F);
 
   void makeComplete();
+  void DebugTransitions() const;
+
+  static std::map<std::pair<State, Symbol>, State>
+  CreateTransitions(const std::initializer_list<Transition> &ls);
 };
 
 class NonDeterministicFiniteAutomaton {
 private:
-  std::set<State> States;                                          // Q
-  std::set<Symbol> Alphabet;                                       // Sigma
-  std::map<std::pair<State, Symbol>, std::set<State>> Transitions; // delta
-  State InitialState;                                              // q_0
-  std::set<State> FinalStates;                                     // F
+  StateSet States;                                          // Q
+  SymbolSet Alphabet;                                       // Sigma
+  std::map<std::pair<State, Symbol>, StateSet> Transitions; // delta
+  State InitialState;                                       // q_0
+  StateSet FinalStates;                                     // F
 
 public:
 };

@@ -22,8 +22,8 @@ namespace aag {
 */
 class Grammar {
 private:
-  std::set<Symbol, std::less<>> NonTerminals;                // N
-  std::set<Symbol, std::less<>> Terminals;                   // alphabet (Sigma)
+  SymbolSet NonTerminals;                                    // N
+  SymbolSet Terminals;                                       // alphabet (Sigma)
   std::map<Symbol, std::vector<Production>> ProductionRules; // P
   Symbol StartingSymbol;                                     // S
 
@@ -50,7 +50,7 @@ public:
   bool isRegularGrammar() const;
 
   static std::optional<std::map<Symbol, std::vector<Production>>>
-  CreateProduction(std::span<const std::string_view> input);
+  CreateProductionRules(std::span<const std::string_view> input);
 
   static void DebugRules(
       const std::map<aag::Symbol, std::vector<aag::Production>> &prod_rules);
