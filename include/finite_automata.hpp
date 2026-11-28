@@ -41,7 +41,22 @@ private:
   State InitialState;                                       // q_0
   StateSet FinalStates;                                     // F
 
+  bool isLegalTransition(const std::pair<State, Symbol> &configuration,
+                         const StateSet &nexts) const;
+
 public:
+  NonDeterministicFiniteAutomaton(
+      std::span<const State> Q, std::span<const Symbol> S,
+      std::map<std::pair<State, Symbol>, StateSet> &&D, const State &q_0,
+      std::span<const State> F);
+
+  static std::map<std::pair<State, Symbol>, StateSet>
+  CreateTransitions(const std::initializer_list<ND_Transition> &ls);
+
+  void DebugTransitions() const;
+
+  void RemoveUnreachable();
+  void RemoveDead();
 };
 
 } // namespace aag

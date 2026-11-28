@@ -15,8 +15,11 @@ using Symbol = std::string;
 using Production = std::vector<Symbol>;
 
 using State = Symbol;
-using Transition = std::pair<std::pair<State, Symbol>, State>;
 using SymbolSet = std::set<Symbol, std::less<>>;
 using StateSet = std::set<State, std::less<>>;
+
+using Transition = std::pair<std::pair<State, Symbol>, State>;
+using ND_Transition =
+    std::pair<std::pair<State, Symbol>, std::initializer_list<State>>;
 
 } // namespace aag

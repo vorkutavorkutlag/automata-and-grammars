@@ -90,4 +90,167 @@ void DeterministicFiniteAutomaton::DebugTransitions() const {
   }
 }
 
+/* ++++++++++++    NON-DETERMINISTIC      ++++++++++++ */
+
+/* ============ PRIVATE IMPLEMENTATION ============ */
+
+bool NonDeterministicFiniteAutomaton::isLegalTransition(
+    const std::pair<State, Symbol> &configuration,
+    const StateSet &next_states) const {
+  if (!Alphabet.contains(configuration.second) ||
+      configuration.second == epsilon)
+    return false;
+  if (!States.contains(configuration.first))
+    return false;
+
+  for (const auto st : next_states) {
+    if (!States.contains(st))
+      return false;
+  }
+
+  return true;
+}
+
+/* ============ PUBLIC IMPLEMENTATION ============ */
+
+NonDeterministicFiniteAutomaton::NonDeterministicFiniteAutomaton(
+    std::span<const State> Q, std::span<const Symbol> S,
+    std::map<std::pair<State, Symbol>, StateSet> &&D, const State &q_0,
+    std::span<const State> F)
+    : States(Q | std::ranges::to<StateSet>()),
+      Alphabet(S | std::ranges::to<SymbolSet>()),
+      FinalStates(F | std::ranges::to<StateSet>()), InitialState(q_0),
+      Transitions(std::move(D)) {
+  if (States.empty())
+    throw std::logic_error("States must be non-empty.");
+
+  if (Alphabet.empty())
+    throw std::logic_error("Alphabet must be non-empty.");
+
+  if (!States.contains(InitialState))
+    throw std::logic_error("Illegal initial state.");
+
+  if (Alphabet.contains(epsilon))
+    throw std::logic_error("Use of reserved epsilon symbol is illegal.");
+
+  if (!std::includes(States.begin(), States.end(), FinalStates.begin(),
+                     FinalStates.end()))
+    throw std::logic_error("Final states must be a subset of all states");
+
+  for (const auto &[k, v] : Transitions) {
+    if (!isLegalTransition(k, v))
+      throw std::logic_error("Illegal transition/mapping.");
+  }
+}
+
+std::map<std::pair<State, Symbol>, StateSet>
+NonDeterministicFiniteAutomaton::CreateTransitions(
+    const std::initializer_list<ND_Transition> &input) {
+  return {input.begin(), input.end()};
+}
+
+void NonDeterministicFiniteAutomaton::DebugTransitions() const {
+  for (const auto &[configuration, next_states] : Transitions) {
+    for (const auto &next : next_states) {
+      std::println("( {} , {} ) -> {}", configuration.first,
+                   configuration.second, next);
+    }
+  }
+}
+
+/*
+    Let M = (Q, Σ, δ, q0, F ) be a finite automaton. A state q ∈ Q is called
+    reachable if there exists a string w ∈ Σ∗ such that there exists a sequence
+    of moves that leads from the initial state q0
+    into the state q: (q0, w) ⊢∗ (q, ε).
+
+    A state that is not reachable is called an unreachable state
+*/
+void NonDeterministicFiniteAutomaton::RemoveUnreachable() {
+  StateSet Qn{InitialState};
+  for (;;) {
+    StateSet Qm = Qn;
+    for (const auto &st : Qn) {
+      // BFS on states. add all of this state's neighbors
+      for (auto it = Transitions.lower_bound({st, ""});
+           it != Transitions.end() && it->first.first == st; ++it) {
+        Qm.insert(it->second.begin(), it->second.end());
+      }
+    }
+
+    if (Qm == Qn)
+      break;
+    Qn = Qm;
+  }
+
+  // Qn now contains all reacheable states
+  States = Qn;
+  StateSet new_finals{};
+  std::set_intersection(FinalStates.begin(), FinalStates.end(), States.begin(),
+                        States.end(),
+                        std::inserter(new_finals, new_finals.begin()));
+  FinalStates = new_finals;
+
+  // cleanse map
+  for (auto it = Transitions.begin(); it != Transitions.end();) {
+    StateSet filtered;
+    std::set_intersection(it->second.begin(), it->second.end(), States.begin(),
+                          States.end(),
+                          std::inserter(filtered, filtered.begin()));
+    it->second = std::move(filtered);
+
+    if (!States.contains(it->first.first) || it->second.empty()) {
+      it = Transitions.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
+/*
+    Method must only be called after removing unreacheable states!
+
+    Let M = (Q, Σ, δ, q0, F ) be a finite automaton. State q ∈ Q is called a
+    dead state, if not ∃w ∈ Σ∗ such that (q, w) ⊢∗ M (qf , ε), qf ∈ F .
+*/
+void NonDeterministicFiniteAutomaton::RemoveDead() {
+  // we assume the final states we have now are all reacheable.
+  StateSet Qn = FinalStates;
+  for (;;) {
+    StateSet Qm = Qn;
+    for (const auto &st : Qn) {
+      // BFS from direction of final states to initial state
+
+      for (const auto &[k, v] : Transitions) {
+        if (v.contains(st))
+          Qm.insert(k.first);
+      }
+    }
+
+    if (Qm == Qn)
+      break;
+    Qn = Qm;
+  }
+
+  // Qn now contains all alive states
+  States = Qn;
+
+  // FinalStates does not change, we are guaranteed to have at least them.
+
+  // cleanse map
+  for (auto it = Transitions.begin(); it != Transitions.end();) {
+    StateSet filtered;
+    std::set_intersection(it->second.begin(), it->second.end(), States.begin(),
+                          States.end(),
+                          std::inserter(filtered, filtered.begin()));
+    it->second = filtered;
+
+    if (!States.contains(it->first.first) || it->second.empty()) {
+      it = Transitions.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
 } // namespace aag
