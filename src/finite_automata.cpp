@@ -140,11 +140,12 @@ NonDeterministicFiniteAutomaton::EpsilonClosure(const State &st) const {
 
 NonDeterministicFiniteAutomaton::NonDeterministicFiniteAutomaton(
     std::span<const State> Q, std::span<const Symbol> S,
-    std::map<std::pair<State, Symbol>, StateSet> &&D, const State &q_0,
+    std::map<std::pair<State, Symbol>, StateSet> &&D, std::span<const State> I,
     std::span<const State> F)
     : States(Q | std::ranges::to<StateSet>()),
       Alphabet(S | std::ranges::to<SymbolSet>()),
-      FinalStates(F | std::ranges::to<StateSet>()), InitialState(q_0),
+      FinalStates(F | std::ranges::to<StateSet>()),
+      InitialStates(I | std::ranges::to<StateSet>()),
       Transitions(std::move(D)) {
   if (States.empty())
     throw std::logic_error("States must be non-empty.");
@@ -152,7 +153,8 @@ NonDeterministicFiniteAutomaton::NonDeterministicFiniteAutomaton(
   if (Alphabet.empty())
     throw std::logic_error("Alphabet must be non-empty.");
 
-  if (!States.contains(InitialState))
+  if (!std::includes(States.begin(), States.end(), InitialStates.begin(),
+                     InitialStates.end()))
     throw std::logic_error("Illegal initial state.");
 
   if (Alphabet.contains(epsilon))
@@ -192,7 +194,7 @@ void NonDeterministicFiniteAutomaton::DebugTransitions() const {
     A state that is not reachable is called an unreachable state
 */
 void NonDeterministicFiniteAutomaton::RemoveUnreachable() {
-  StateSet Qn{InitialState};
+  StateSet Qn = InitialStates;
   for (;;) {
     StateSet Qm = Qn;
     for (const auto &st : Qn) {

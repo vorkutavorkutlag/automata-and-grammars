@@ -42,7 +42,7 @@ int main(void) {
 
   aag::NonDeterministicFiniteAutomaton M(
       std::array{"q_0"s, "q_1"s, "q_2"s, "q_3"s}, std::array{"0"s, "1"s},
-      std::move(transitions), "q_0", std::array{"q_1"s});
+      std::move(transitions), std::array{"q_0"s}, std::array{"q_1"s});
 
   std::println("BEFORE REMOVING UNREACHABLE");
   M.DebugTransitions();

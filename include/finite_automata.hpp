@@ -38,7 +38,7 @@ private:
   StateSet States;                                          // Q
   SymbolSet Alphabet;                                       // Sigma
   std::map<std::pair<State, Symbol>, StateSet> Transitions; // delta
-  State InitialState;                                       // q_0
+  StateSet InitialStates;                                   // I or q_0
   StateSet FinalStates;                                     // F
 
   bool isLegalTransition(const std::pair<State, Symbol> &configuration,
@@ -49,8 +49,8 @@ private:
 public:
   NonDeterministicFiniteAutomaton(
       std::span<const State> Q, std::span<const Symbol> S,
-      std::map<std::pair<State, Symbol>, StateSet> &&D, const State &q_0,
-      std::span<const State> F);
+      std::map<std::pair<State, Symbol>, StateSet> &&D,
+      std::span<const State> I, std::span<const State> F);
 
   static std::map<std::pair<State, Symbol>, StateSet>
   CreateTransitions(const std::initializer_list<ND_Transition> &ls);
