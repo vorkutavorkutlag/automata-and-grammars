@@ -1,7 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <constants.hpp>
-#include <grammar.hpp>
+#include <grammars.hpp>
 #include <limits>
 #include <map>
 #include <optional>
@@ -103,8 +103,7 @@ Production Grammar::split_symbols(std::string_view sv) {
 
 Grammar::Grammar(const std::initializer_list<Symbol> &N,
                  const std::initializer_list<Symbol> &T,
-                 const std::map<Symbol, std::vector<Production>> &P,
-                 const Symbol &S)
+                 std::map<Symbol, std::vector<Production>> &&P, const Symbol &S)
     : NonTerminals(N), Terminals(T), ProductionRules(P), StartingSymbol(S) {
   if (NonTerminals.empty())
     throw std::logic_error("Non-Terminal set must be non-empty");
@@ -114,6 +113,9 @@ Grammar::Grammar(const std::initializer_list<Symbol> &N,
 
   if (!NonTerminals.contains(S))
     throw std::logic_error("Starting symbol must be a non-terminal symbol.");
+
+  if (NonTerminals.contains(epsilon) || Terminals.contains(epsilon))
+    throw std::logic_error("Use of reserved epsilon symbol is illegal.");
 
   {
     std::set<Symbol> intersect;

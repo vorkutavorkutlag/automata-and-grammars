@@ -22,15 +22,15 @@ namespace aag {
 */
 class Grammar {
 private:
-  std::set<Symbol> NonTerminals;
-  std::set<Symbol> Terminals; // alphabet (Sigma)
-  std::map<Symbol, std::vector<Production>> ProductionRules;
-  Symbol StartingSymbol;
+  std::set<Symbol, std::less<>> NonTerminals;                // N
+  std::set<Symbol, std::less<>> Terminals;                   // alphabet (Sigma)
+  std::map<Symbol, std::vector<Production>> ProductionRules; // P
+  Symbol StartingSymbol;                                     // S
 
   /*
     We only support grammars where LHS is a single symbol, and RHS exists (could
     be epsilon). So, all grammars we will have will be AT LEAST context free.
-    Only thing left to check is whether they are context sensitive.
+    Only thing left to check is whether they are regular.
   */
 
   bool isRegular{true};
@@ -45,7 +45,7 @@ private:
 public:
   Grammar(const std::initializer_list<Symbol> &N,
           const std::initializer_list<Symbol> &T,
-          const std::map<Symbol, std::vector<Production>> &P, const Symbol &S);
+          std::map<Symbol, std::vector<Production>> &&P, const Symbol &S);
 
   bool isRegularGrammar() const;
 
