@@ -1,3 +1,5 @@
+#pragma once
+
 #include <constants.hpp>
 #include <initializer_list>
 #include <limits>
@@ -26,22 +28,17 @@ private:
   Symbol StartingSymbol;
 
   /*
-    Since a grammar could be several types at once, we will encode it with bits.
-    It is always unrestricted.
-    Some are context-sensitive, but we do not cover those.
-
-    We just need to distinguish between regular, context-free, neither.
-    Since regular implies context free, life is slightly easier.
-
-    no bits set <=> neither
-    1st bit set <=> Free
-    2nd bit set <=> Regular
+    We only support grammars where LHS is a single symbol, and RHS exists (could
+    be epsilon). So, all grammars we will have will be AT LEAST context free.
+    Only thing left to check is whether they are context sensitive.
   */
-  unsigned short type_code{std::numeric_limits<unsigned short>::max()};
+
+  bool isRegular{true};
 
   bool isLegalProductionRule(const auto &LHS, const auto &RHS) const;
-  bool isContextFreeRule(const auto &LHS, const auto &RHS) const;
-  bool isRegularRule(const auto &LHS, const auto &RHS, bool &S_on_LHS) const;
+  // bool isContextFreeRule(const auto &LHS, const auto &RHS) const;
+  bool hasStartSymbonOnRHS(const auto &RHS) const;
+  bool isRegularRule(const auto &LHS, const auto &RHS, bool S_on_LHS) const;
 
   static Production split_symbols(std::string_view sv);
 
@@ -50,9 +47,7 @@ public:
           const std::initializer_list<Symbol> &T,
           const std::map<Symbol, std::vector<Production>> &P, const Symbol &S);
 
-  unsigned short GetType() const;
-
-  void DisplayType() const;
+  bool isRegularGrammar() const;
 
   static std::optional<std::map<Symbol, std::vector<Production>>>
   CreateProduction(std::span<const std::string_view> input);

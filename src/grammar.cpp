@@ -25,17 +25,19 @@ bool Grammar::isLegalProductionRule(const auto &LHS, const auto &RHS) const {
       return false;
   }
 
-  return true;
+  return !RHS.empty();
 }
 
-/*
-  A -> a where A is non-terminal, and a is in (N union T)*
-*/
-bool Grammar::isContextFreeRule(const auto &LHS, const auto &RHS) const {
-  return !NonTerminals.contains(LHS) && !RHS.empty();
-  // we don't check for the second condition, because that the previous
-  // legality check already guarantees that all symbols are in (N union T)*
-}
+// /*
+//   A -> a where A is non-terminal, and a is in (N union T)*
+// */
+// bool Grammar::isContextFreeRule(const auto &LHS, const auto &RHS) const {
+//   return NonTerminals.contains(LHS) && !RHS.empty();
+//   // we don't check for the second condition, because that the previous
+//   // legality check already guarantees that all symbols are in (N union T)*
+// }
+
+/* EVERY GRAMMAR WE ARE SUPPORTING IS GOING TO BE CONTEXT FREE! */
 
 /*
   A -> aB|a where A,B are non-terminal, and a is terminal
@@ -44,31 +46,35 @@ bool Grammar::isContextFreeRule(const auto &LHS, const auto &RHS) const {
   This complicates output. We should reprimend the second case.
  */
 bool Grammar::isRegularRule(const auto &LHS, const auto &RHS,
-                            bool &S_on_LHS) const {
+                            bool S_on_RHS) const {
 
-  if (!NonTerminals.contains(LHS))
-    return false; // not regular already.
+  // LHS in non-terminals handled by legality check
 
   switch (RHS.size()) {
   case 1:
-    if (!Terminals.contains(RHS[0]))
-      return false;
     if (LHS == StartingSymbol && RHS[0] == epsilon)
-      return !S_on_LHS;
+      return !S_on_RHS;
+    if (Terminals.contains(RHS[0]))
+      return true;
     break;
 
   case 2:
-    if (!(Terminals.contains(RHS[0]) && NonTerminals.contains(RHS[1])))
-      return false;
-    if (RHS[1] == StartingSymbol)
-      S_on_LHS = true;
+    if (Terminals.contains(RHS[0]) && NonTerminals.contains(RHS[1]))
+      return true;
     break;
 
   default:
-    return 0;
+    return false;
   }
 
-  return true;
+  return false;
+}
+
+bool Grammar::hasStartSymbonOnRHS(const auto &RHS) const {
+  for (const auto &smb : RHS)
+    if (smb == StartingSymbol)
+      return true;
+  return false;
 }
 
 Production Grammar::split_symbols(std::string_view sv) {
@@ -125,26 +131,16 @@ Grammar::Grammar(const std::initializer_list<Symbol> &N,
     for (const auto &RHS : PROD) {
       if (!isLegalProductionRule(LHS, RHS))
         throw std::logic_error("Illegal production rule (unknown symbol).");
-
-      if (type_code & 0b01 && !isContextFreeRule(LHS, RHS))
-        type_code ^= 0b11; // it is neither free nor regular
-      if (type_code & 0b11 && !isRegularRule(LHS, RHS, S_on_RHS))
-        type_code ^= 0b10;
+      S_on_RHS = S_on_RHS || hasStartSymbonOnRHS(RHS);
     }
   }
-}
 
-// returns ENCODED type
-unsigned short Grammar::GetType() const { return type_code; }
-
-/* Prints whether grammar is regular, context free, neither*/
-void Grammar::DisplayType() const {
-  if (type_code & 0b01)
-    std::println("Context-Free");
-  if (type_code & 0b10)
-    std::println("Regular");
-  if (!(type_code & 0b11))
-    std::println("Neither");
+  for (const auto &[LHS, PROD] : ProductionRules) {
+    for (const auto &RHS : PROD) {
+      if (!isRegularRule(LHS, RHS, S_on_RHS) && isRegular)
+        isRegular = false;
+    }
+  }
 }
 
 std::optional<std::map<Symbol, std::vector<Production>>>
@@ -202,4 +198,7 @@ void Grammar::DebugRules(
     std::println();
   }
 }
+
+bool Grammar::isRegularGrammar() const { return isRegular; }
+
 } // namespace aag
